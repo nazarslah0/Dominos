@@ -14,7 +14,8 @@ jobs:
           echo "ANDROID_JAR=$ANDROID_HOME/platforms/android-35/android.jar" >> "$GITHUB_ENV"
       - run: sudo apt-get update && sudo apt-get install -y libfontconfig-dev
       - run: rustup update stable && rustup target add aarch64-linux-android
-      - run: cargo install cargo-ndk --locked
+      - uses: Swatinem/rust-cache@v2
+      - uses: taiki-e/install-action@cargo-ndk
       - run: cargo test
       - run: cargo ndk --platform 26 --link-libcxx-shared -t arm64-v8a -o android/app/src/main/jniLibs build --release --lib
         env: { CARGO_PROFILE_RELEASE_STRIP: symbols }
