@@ -9,6 +9,9 @@ jobs:
         with: { distribution: temurin, java-version: '17' }
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: '8.9' }
+      - run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0"
+          echo "ANDROID_JAR=$ANDROID_HOME/platforms/android-35/android.jar" >> "$GITHUB_ENV"
       - run: sudo apt-get update && sudo apt-get install -y libfontconfig-dev
       - run: rustup update stable && rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android
       - run: cargo install cargo-ndk --locked
