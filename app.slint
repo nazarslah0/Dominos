@@ -1,0 +1,110 @@
+import { LineEdit, ListView } from "std-widgets.slint";
+export struct Player { name: string, score: int }
+
+component Btn inherits Rectangle {
+    in property <string> text;
+    in property <color> bg: #155e4b;
+    callback tap;
+    min-height: 48px; border-radius: 12px; background: touch.pressed ? bg.darker(30%) : bg;
+    Text { text: root.text; color: white; font-size: 20px; horizontal-alignment: center; vertical-alignment: center; }
+    touch := TouchArea { clicked => { root.tap(); } }
+}
+
+export component App inherits Window {
+    title: "Domino Score";
+    preferred-width: 390px; preferred-height: 780px;
+    background: #10231e;
+    in property <[Player]> players;
+    in property <[string]> log;
+    in property <bool> can-resume;
+    in property <string> message;
+    in-out property <string> entry;
+    in-out property <int> selected;
+    in-out property <int> screen: 0;
+    property <int> count: 2;
+    property <int> armed: -1;
+    property <string> n1: "اللاعب الأول";
+    property <string> n2: "اللاعب الثاني";
+    property <string> n3: "اللاعب الثالث";
+    property <string> n4: "اللاعب الرابع";
+    property <[color]> tints: [#9be08a, #ffd84d, #b9a2ff, #ff7f9d];
+    callback start(int, string, string, string, string);
+    callback apply(bool);
+    callback remove(int);
+    callback share();
+
+    if screen == 0: VerticalLayout {
+        padding: 24px; spacing: 16px; alignment: center;
+        Text { text: "اختر عدد اللاعبين"; color: white; font-size: 28px; horizontal-alignment: center; }
+        for label[i] in ["لاعبان", "ثلاثة لاعبين", "أربعة لاعبين"]: Btn { text: label; min-height: 72px; tap => { root.count = i + 2; root.screen = 1; } }
+        if can-resume || players.length > 0: Btn { text: "متابعة المباراة السابقة"; bg: #8a6d1d; tap => { root.screen = 2; } }
+    }
+    if screen == 1: VerticalLayout {
+        padding: 24px; spacing: 12px; alignment: center;
+        LineEdit { text <=> root.n1; }
+        LineEdit { text <=> root.n2; }
+        if count > 2: LineEdit { text <=> root.n3; }
+        if count > 3: LineEdit { text <=> root.n4; }
+        Text { text: message; color: #ffb4a9; horizontal-alignment: center; }
+        Btn { text: "ابدأ المباراة"; tap => { root.start(count, n1, n2, n3, n4); } }
+        Btn { text: "رجوع"; bg: #44514d; tap => { root.screen = 0; } }
+    }
+    if screen == 2: VerticalLayout {
+        padding: 10px; spacing: 8px;
+        Btn { text: "مشاركة النتيجة"; tap => { root.share(); } }
+        board := Rectangle {
+            vertical-stretch: 1;
+            for p[i] in players: Rectangle {
+                property <bool> wide: players.length == 2 || (players.length == 3 && i == 2);
+                width: wide ? board.width : (board.width - 8px) / 2;
+                height: (board.height - 8px) / 2;
+                // من اليمين إلى اليسار
+                x: wide || mod(i, 2) == 1 ? 0 : board.width - self.width;
+                y: (players.length == 2 ? i : floor(i / 2)) * (self.height + 8px);
+                background: tints[i]; border-radius: 18px;
+                border-width: selected == i ? 6px : 0; border-color: white;
+                VerticalLayout {
+                    alignment: center;
+                    Text { text: (selected == i ? "◀ " : "") + p.name; color: #10231e; font-size: 20px; horizontal-alignment: center; }
+                    Text { text: p.score; color: #10231e; font-size: 56px; font-weight: 800; horizontal-alignment: center; }
+                }
+                TouchArea { clicked => { root.selected = i; } }
+            }
+        }
+        Text { text: message != "" ? message : "النقاط لـ " + players[selected].name; color: message != "" ? #ffb4a9 : white; horizontal-alignment: center; }
+        Text { text: entry == "" ? "0" : entry; color: white; font-size: 34px; horizontal-alignment: center; }
+        for row in [["1","2","3"], ["4","5","6"], ["7","8","9"], ["مسح","0","السجل"]]: HorizontalLayout {
+            spacing: 6px;
+            for k in row: Btn {
+                text: k; bg: #284239;
+                tap => {
+                    if k == "مسح" { root.entry = ""; }
+                    else if k == "السجل" { root.armed = -1; root.screen = 3; }
+                    else if root.entry.character-count < 6 { root.entry += k; }
+                }
+            }
+        }
+        HorizontalLayout {
+            spacing: 8px;
+            Btn { text: "− خصم"; bg: #b3364f; tap => { root.apply(true); } }
+            Btn { text: "+ إضافة"; bg: #1d8a5f; tap => { root.apply(false); } }
+        }
+        HorizontalLayout {
+            spacing: 8px;
+            Btn { text: "مباراة جديدة"; bg: #44514d; tap => { root.screen = 0; } }
+            Btn { text: "تراجع"; bg: #8a6d1d; tap => { if root.log.length > 0 { root.remove(0); } } }
+        }
+    }
+    if screen == 3: VerticalLayout {
+        padding: 16px; spacing: 8px;
+        Text { text: message != "" ? message : "اضغط عملية مرتين لحذفها"; color: white; horizontal-alignment: center; }
+        ListView {
+            for line[i] in log: Btn {
+                text: (armed == i ? "تأكيد الحذف: " : "") + line;
+                bg: armed == i ? #b3364f : #284239;
+                tap => { if root.armed == i { root.armed = -1; root.remove(i); } else { root.armed = i; } }
+            }
+        }
+        Btn { text: "رجوع"; tap => { root.screen = 2; } }
+    }
+}
